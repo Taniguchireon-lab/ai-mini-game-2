@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✨ NEON RHYTHM: INFINITY ✨</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #050505;
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            position: absolute;
+            z-index: 1;
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.2);
+        }
+
+        #ui-layer {
+            position: absolute;
+            z-index: 2;
+            width: 800px;
+            height: 900px;
+            pointer-events: none;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 3;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid #0ff;
+            display: flex;
+            gap: 30px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+            pointer-events: auto;
+            transition: opacity 0.3s;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        label {
+            color: #0ff;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input[type="range"] {
+            width: 120px;
+            accent-color: #0ff;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+            transition: opacity 0.3s;
+        }
+
+        h1 {
+            font-size: 64px;
+            background: linear-gradient(45deg, #0ff, #f0f);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 20px;
+            text-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+            text-align: center;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 24px;
+            background: transparent;
+            color: #fff;
+            border: 2px solid #0ff;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+            margin-top: 20px;
+        }
+
+        .btn:hover {
+            background: #0ff;
+            color: #000;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.8);
+            transform: scale(1.05);
+        }
+
+        .instructions {
+            margin-top: 30px;
+            text-align: center;
+            color: #aaa;
+            line-height: 1.6;
+        }
+
+        .key-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border: 1px solid #666;
+            border-radius: 4px;
+            background: #222;
+            color: #fff;
+            font-family: monospace;
+            margin: 0 2px;
+        }
+
+        #pause-label {
+            display: none;
+            font-size: 48px;
+            color: #fff;
+            text-shadow: 0 0 20px #0ff;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="ui-layer"></div>
+
+        <div id="controls">
+            <div class="control-group">
+                <label>Speed: <span id="speedVal">8</span></label>
+                <input type="range" id="speedRange" min="1" max="20" value="8">
+            </div>
+            <div class="control-group">
+                <label>Density: <span id="densityVal">Medium</span></label>
+                <input type="range" id="densityRange" min="1" max="5" value="3">
+            </div>
+        </div>
+
+        <div id="overlay">
+            <h1 id="title-text">NEON RHYTHM<br><span style="font-size: 32px; letter-spacing: 5px;">INFINITY</span></h1>
+            <div id="pause-label">PAUSED</div>
+            <button class="btn" id="startBtn">START GAME</button>
+            <button class="btn" id="resumeBtn" style="display:none;">RESUME</button>
+            <div class="instructions">
+                <p>Keys: <span class="key-badge">1</span> <span class="key-badge">2</span> <span
+                        class="key-badge">3</span> | <span class="key-badge">8</span> <span class="key-badge">9</span>
+                    <span class="key-badge">0</span>
+                </p>
+                <p>ESC to Pause</p>
+                <p style="margin-top: 10px; font-size: 14px; color: #0ff;">Long Notes: Hold & Release</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========================================
+        // 設定と定数
+        // ========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resize() {
+            canvas.width = 800;
+            canvas.height = 900;
+        }
+        resize();
+
+        const LANE_COUNT = 6;
+        const LANE_WIDTH = canvas.width / LANE_COUNT;
+        const JUDGE_LINE_Y = canvas.height - 120;
+        const KEYS = ['1', '2', '3', '8', '9', '0'];
+        const KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit8', 'Digit9', 'Digit0'];
+
+        const LANE_COLORS = [
+            '#33ccff', '#33ccff', '#33ccff',
+            '#ff33cc', '#ff33cc', '#ff33cc'
+        ];
+
+        // ========================================
+        // Web Audio API
+        // ========================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const masterGain = audioCtx.createGain();
+        masterGain.connect(audioCtx.destination);
+        masterGain.gain.value = 0.4;
+
+        function playNote(lane, type = 'hit') {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.connect(gain);
+            gain.connect(masterGain);
+
+            const freqs = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+
+            if (type === 'hit') {
+                osc.type = 'sine';
+                osc.frequency.value = freqs[lane] * 2;
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.15);
+            } else if (type === 'hold') {
+                osc.type = 'sawtooth';
+                osc.frequency.value = freqs[lane];
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.1, audioCtx.currentTime + 0.1);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.1);
+            }
+        }
+
+        // ========================================
+        // ゲーム状態
+        // ========================================
+        let notes = [];
+        let particles = [];
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let lastTime = 0;
+        let spawnTimer = 0;
+        let isPlaying = false;
+        let isPaused = false;
+        let gameTime = 0;
+
+        let noteSpeed = 8;
+        let spawnRate = 40;
+        let baseSpawnRate = 40;
+
+        // UI要素
+        const speedRange = document.getElementById('speedRange');
+        const densityRange = document.getElementById('densityRange');
+        const speedVal = document.getElementById('speedVal');
+        const densityVal = document.getElementById('densityVal');
+        const startBtn = document.getElementById('startBtn');
+        const resumeBtn = document.getElementById('resumeBtn');
+        const overlay = document.getElementById('overlay');
+        const titleText = document.getElementById('title-text');
+        const pauseLabel = document.getElementById('pause-label');
+        const controls = document.getElementById('controls');
+
+        speedRange.addEventListener('input', (e) => {
+            noteSpeed = parseInt(e.target.value);
+            speedVal.textContent = noteSpeed;
+        });
+
+        densityRange.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            baseSpawnRate = 120 - (val * 20);
+            const labels = ['Very Low', 'Low', 'Medium', 'High', 'Extreme'];
+            densityVal.textContent = labels[val - 1];
+        });
+
+        function startGame() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            overlay.style.opacity = '0';
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                isPlaying = true;
+                isPaused = false;
+                lastTime = performance.now();
+                requestAnimationFrame(gameLoop);
+            }, 300);
+        }
+
+        function pauseGame() {
+            if (!isPlaying) return;
+            isPaused = true;
+            isPlaying = false;
+            overlay.style.display = 'flex';
+            overlay.style.opacity = '1';
+            titleText.style.display = 'none';
+            pauseLabel.style.display = 'block';
+            startBtn.style.display = 'none';
+            resumeBtn.style.display = 'block';
+            controls.style.opacity = '0';
+        }
+
+        function resumeGame() {
+            overlay.style.opacity = '0';
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                isPlaying = true;
+                isPaused = false;
+                lastTime = performance.now();
+                controls.style.opacity = '1';
+                requestAnimationFrame(gameLoop);
+            }, 300);
+        }
+
+        startBtn.addEventListener('click', startGame);
+        resumeBtn.addEventListener('click', resumeGame);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Escape') {
+                if (isPlaying) pauseGame();
+                else if (isPaused) resumeGame();
+            }
+        });
+
+        // キー入力状態
+        const keyState = new Array(LANE_COUNT).fill(false);
+        const laneEffects = new Array(LANE_COUNT).fill(0);
+
+        document.addEventListener('keydown', (e) => {
+            if (!isPlaying) return;
+            const laneIndex = KEY_CODES.indexOf(e.code);
+            if (laneIndex !== -1 && !keyState[laneIndex]) {
+                keyState[laneIndex] = true;
+                laneEffects[laneIndex] = 1.0;
+                checkHit(laneIndex, 'press');
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (!isPlaying) return;
+            const laneIndex = KEY_CODES.indexOf(e.code);
+            if (laneIndex !== -1) {
+                keyState[laneIndex] = false;
+                checkHit(laneIndex, 'release');
+            }
+        });
+
+        // ========================================
+        // パーティクルシステム
+        // ========================================
+        class Particle {
+            constructor(x, y, color, type = 'normal') {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 5 + 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.03 + 0.02;
+                this.size = Math.random() * 5 + 2;
+                this.type = type;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.2;
+                this.life -= this.decay;
+                this.size *= 0.95;
+            }
+
+            draw(ctx) {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function createExplosion(x, y, color, count = 15) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // ========================================
+        // 判定表示システム
+        // ========================================
+        let judgeAnim = {
+            text: "",
+            scale: 1,
+            alpha: 0,
+            color: "#fff",
+            comboScale: 1
+        };
+
+        function showJudge(text, color, scale = 1.0) {
+            judgeAnim.text = text;
+            judgeAnim.scale = 1.5 * scale;
+            judgeAnim.alpha = 1.0;
+            judgeAnim.color = color;
+            judgeAnim.comboScale = 1.3 * scale;
+        }
+
+        // ========================================
+        // ゲームロジック
+        // ========================================
+        class Note {
+            constructor(lane, type = 'normal', length = 0) {
+                this.lane = lane;
+                this.type = type; // 'normal' or 'long'
+                this.length = length;
+                this.y = -50;
+                this.tailY = -50 - length;
+                this.active = true;
+                this.holding = false;
+                this.color = LANE_COLORS[lane];
+                this.processed = false; // ロングノーツ始点処理済みか
+            }
+        }
+
+        function spawnNote() {
+            const pattern = Math.random();
+            const lanes = [];
+
+            // パターン生成ロジック
+            if (pattern < 0.6) {
+                // 単発
+                lanes.push({ l: Math.floor(Math.random() * LANE_COUNT), type: 'normal' });
+            } else if (pattern < 0.8) {
+                // 同時押し（2つまで）
+                const l1 = Math.floor(Math.random() * LANE_COUNT);
+                let l2 = Math.floor(Math.random() * LANE_COUNT);
+                while (l1 === l2) l2 = Math.floor(Math.random() * LANE_COUNT);
+                lanes.push({ l: l1, type: 'normal' });
+                lanes.push({ l: l2, type: 'normal' });
+            } else {
+                // ロングノーツ
+                const l = Math.floor(Math.random() * LANE_COUNT);
+                const len = Math.random() * 300 + 100;
+                lanes.push({ l: l, type: 'long', len: len });
+            }
+
+            lanes.forEach(item => {
+                notes.push(new Note(item.l, item.type, item.len || 0));
+            });
+        }
+
+        function checkHit(lane, action) {
+            // 判定幅を広げる（太いラインの中に少しでも入っていればOK）
+            const HIT_WINDOW = 100;
+            const PERFECT_WINDOW = 30;
+
+            // 判定対象のノーツを探す
+            let targetNote = null;
+            let minDist = 1000;
+
+            for (let note of notes) {
+                if (note.lane === lane && note.active) {
+                    // ロングノーツの処理中なら終点判定、そうでなければ始点判定
+                    let checkY = note.holding ? note.tailY : note.y;
+
+                    // ロングノーツで既に始点判定済みの場合は、Release判定のみ
+                    if (note.type === 'long' && note.processed && action === 'press') continue;
+
+                    const dist = Math.abs(checkY - JUDGE_LINE_Y);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        targetNote = note;
+                    }
+                }
+            }
+
+            if (targetNote && minDist < HIT_WINDOW) {
+                if (action === 'press') {
+                    if (targetNote.type === 'normal') {
+                        targetNote.active = false;
+                        processScore(minDist, targetNote);
+                    } else if (targetNote.type === 'long' && !targetNote.processed) {
+                        targetNote.holding = true;
+                        targetNote.processed = true;
+                        processScore(minDist, targetNote, 'HOLD');
+                    }
+                } else if (action === 'release') {
+                    if (targetNote.type === 'long' && targetNote.holding) {
+                        targetNote.active = false;
+                        targetNote.holding = false;
+                        processScore(minDist, targetNote, 'RELEASE');
+                    }
+                }
+            }
+        }
+
+        function processScore(dist, note, labelOverride = null) {
+            let judge = "";
+            let color = "";
+            let scale = 1.0;
+            let particleCount = 15;
+
+            // 判定ロジック緩和
+            if (dist < 30) {
+                // PERFECT: ど真ん中
+                score += 500 + (combo * 10);
+                combo++;
+                judge = "PERFECT";
+                color = "#ff00ff";
+                scale = 1.2;
+                particleCount = 30; // 派手
+            } else {
+                // GOOD: ライン内ならOK
+                score += 200 + (combo * 5);
+                combo++;
+                judge = "GOOD";
+                color = "#00ffff";
+                scale = 0.8;
+                particleCount = 8; // 控えめ
+            }
+
+            showJudge(labelOverride || judge, color, scale);
+            createExplosion(note.lane * LANE_WIDTH + LANE_WIDTH / 2, JUDGE_LINE_Y, color, particleCount);
+
+            // 音の強弱もつけると良いかも（今回はヒット音共通）
+            playNote(note.lane, 'hit');
+            maxCombo = Math.max(maxCombo, combo);
+        }
+
+        // ========================================
+        // メインループ
+        // ========================================
+        function gameLoop(timestamp) {
+            if (!isPlaying) return;
+
+            const deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+            gameTime += deltaTime;
+
+            // 背景描画
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // グリッド
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            const gridOffset = (gameTime * 0.15) % 50;
+
+            for (let i = 0; i <= LANE_COUNT; i++) {
+                const x = i * LANE_WIDTH;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+
+            for (let y = gridOffset; y < canvas.height; y += 50) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+
+            // レーン発光
+            for (let i = 0; i < LANE_COUNT; i++) {
+                if (laneEffects[i] > 0.01) {
+                    const alpha = laneEffects[i] * 0.4;
+                    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+                    gradient.addColorStop(0, 'rgba(0,0,0,0)');
+                    gradient.addColorStop(0.8, hexToRgba(LANE_COLORS[i], alpha));
+                    gradient.addColorStop(1, hexToRgba(LANE_COLORS[i], alpha * 2));
+
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(i * LANE_WIDTH, 0, LANE_WIDTH, canvas.height);
+
+                    ctx.fillStyle = `rgba(255, 255, 255, ${laneEffects[i] * 0.8})`;
+                    ctx.fillRect(i * LANE_WIDTH, JUDGE_LINE_Y - 10, LANE_WIDTH, 20); // 発光も太く
+
+                    laneEffects[i] *= 0.9;
+                }
+            }
+
+            // 判定ライン（太く、わかりやすく）
+            // 背景の判定ゾーン
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.fillRect(0, JUDGE_LINE_Y - 15, canvas.width, 30);
+
+            // メインライン
+            ctx.shadowBlur = 25;
+            ctx.shadowColor = '#0ff';
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 6; // 太く
+            ctx.beginPath();
+            ctx.moveTo(0, JUDGE_LINE_Y);
+            ctx.lineTo(canvas.width, JUDGE_LINE_Y);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // ノーツ生成
+            spawnTimer++;
+            const currentSpawnRate = Math.max(15, baseSpawnRate - Math.min(15, combo * 0.3));
+
+            if (spawnTimer >= currentSpawnRate) {
+                spawnNote();
+                spawnTimer = 0;
+            }
+
+            // ノーツ更新・描画
+            for (let i = notes.length - 1; i >= 0; i--) {
+                let note = notes[i];
+                if (!note.active) continue;
+
+                // ホールド中の処理
+                if (note.holding) {
+                    note.y = JUDGE_LINE_Y; // 頭を判定ラインに固定
+                    note.tailY += noteSpeed; // 尻尾は落ちてくる
+
+                    // エフェクト
+                    if (gameTime % 5 < 1) {
+                        createExplosion(note.lane * LANE_WIDTH + LANE_WIDTH / 2, JUDGE_LINE_Y, note.color, 2);
+                        playNote(note.lane, 'hold');
+                    }
+
+                    // 押しきった場合
+                    if (note.tailY >= JUDGE_LINE_Y) {
+                        note.active = false;
+                        processScore(0, note, 'COMPLETE');
+                    }
+                } else {
+                    note.y += noteSpeed;
+                    note.tailY += noteSpeed;
+                }
+
+                // 描画
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = note.color;
+                ctx.fillStyle = note.color;
+
+                if (note.type === 'long') {
+                    // ロングノーツ本体
+                    const height = note.tailY - note.y;
+
+                    ctx.globalAlpha = 0.6;
+                    ctx.fillRect(note.lane * LANE_WIDTH + 5, Math.min(note.y, note.tailY), LANE_WIDTH - 10, Math.abs(height));
+                    ctx.globalAlpha = 1.0;
+
+                    // 始点と終点
+                    ctx.fillRect(note.lane * LANE_WIDTH + 2, note.y - 10, LANE_WIDTH - 4, 20);
+                    ctx.fillRect(note.lane * LANE_WIDTH + 2, note.tailY - 10, LANE_WIDTH - 4, 20);
+                } else {
+                    // 通常ノーツ
+                    ctx.fillRect(note.lane * LANE_WIDTH + 2, note.y - 15, LANE_WIDTH - 4, 30);
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(note.lane * LANE_WIDTH + 10, note.y - 5, LANE_WIDTH - 20, 10);
+                }
+
+                ctx.shadowBlur = 0;
+
+                // ミス判定（画面外に出たら）
+                const checkY = note.type === 'long' ? note.tailY : note.y;
+
+                if (checkY > canvas.height + 50) {
+                    note.active = false;
+                    if (combo > 0) {
+                        combo = 0;
+                        showJudge("MISS", "#888", 0.8);
+                    }
+                }
+            }
+
+            // パーティクル
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => {
+                p.update();
+                p.draw(ctx);
+            });
+
+            // UI
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 30px Orbitron';
+            ctx.textAlign = 'left';
+            ctx.fillText(`SCORE: ${score.toString().padStart(7, '0')}`, 20, 50);
+
+            if (combo > 0) {
+                judgeAnim.comboScale += (1 - judgeAnim.comboScale) * 0.1;
+                const scale = 1 + Math.min(0.5, combo * 0.01) * judgeAnim.comboScale;
+
+                ctx.save();
+                ctx.translate(canvas.width / 2, canvas.height / 2 - 50);
+                ctx.scale(scale, scale);
+                ctx.fillStyle = `hsl(${gameTime * 0.1}, 100%, 70%)`;
+                ctx.font = 'bold 80px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = ctx.fillStyle;
+                ctx.fillText(combo, 0, 0);
+                ctx.font = '20px Orbitron';
+                ctx.fillStyle = '#fff';
+                ctx.shadowBlur = 0;
+                ctx.fillText("COMBO", 0, 30);
+                ctx.restore();
+            }
+
+            if (judgeAnim.alpha > 0.01) {
+                judgeAnim.scale += (1 - judgeAnim.scale) * 0.2;
+                judgeAnim.alpha *= 0.95;
+                ctx.save();
+                ctx.translate(canvas.width / 2, canvas.height / 2 + 50);
+                ctx.scale(judgeAnim.scale, judgeAnim.scale);
+                ctx.globalAlpha = judgeAnim.alpha;
+                ctx.fillStyle = judgeAnim.color;
+                ctx.font = 'bold 60px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.shadowBlur = 30;
+                ctx.shadowColor = judgeAnim.color;
+                ctx.fillText(judgeAnim.text, 0, 0);
+                ctx.restore();
+                ctx.globalAlpha = 1.0;
+            }
+
+            for (let i = 0; i < LANE_COUNT; i++) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.font = '16px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.fillText(KEYS[i], i * LANE_WIDTH + LANE_WIDTH / 2, canvas.height - 20);
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function hexToRgba(hex, alpha) {
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+    </script>
+</body>
+
+</html>
